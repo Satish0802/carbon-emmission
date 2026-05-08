@@ -1,44 +1,93 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 const User = require('../models/user');
+const verifyToken = require('../authentication/authentication');
 const router = express.Router();
 
+// REGISTER
 router.post('/register', async (req, res) => {
-  //step 1: check if user with the same email already exists
-  const userExists  = await User.exists({ email: req.body.email }); 
-    if(userExists){
-    return res.status(400).send('Email already registered');
+  try {
+    const userExists = await User.exists({ email: req.body.email });
+    if (userExists) {
+      return res.status(400).send('Email already registered');
     }
-    //step 2: hash the password
     req.body.password = await bcrypt.hash(req.body.password, 10);
-    //step 3: create the user
-    await User.create(req.body)
-    res.send('users created')
-})
+    await User.create(req.body);
+    res.send('User created');
+  } catch (err) {
+    res.status(500).send('Server error');
+  }
+});
 
+// LOGIN — now returns a JWT token + user data
 router.post('/login', async (req, res) => {
-  //step 1: check if user with the same email already exists
-  const user  = await User.findOne({ email: req.body.email });
-    if(!user){
-    return res.status(400).send('User does not exist');
+  try {
+    const user = await User.findOne({ email: req.body.email });
+    if (!user) {
+      return res.status(400).send('User does not exist');
     }
-    //step 2: check if password matches
-    const isMatched =  await bcrypt.compare(req.body.password, user.password);
-    if(!isMatched){
-    return res.status(400).send('Password is invalid');
+    const isMatched = await bcrypt.compare(req.body.password, user.password);
+    if (!isMatched) {
+      return res.status(400).send('Password is invalid');
     }
-    //step 3: send success response
-    res.send('Login successful')
-})
 
-router.put('/users/:id', async (req, res) => {
-  const data = await User.findByIdAndUpdate(req.params.id, req.body)
-  res.send('userd updated')
-})
+    const token = jwt.sign(
+      { userId: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
 
-router.delete('/users/:id', async (req, res) => {
-    const data = await User.findByIdAndDelete(req.params.id)
-    res.send('userd deleted')
-})
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      }
+    });
+  } catch (err) {
+    res.status(500).send('Server error');
+  }
+});
+
+router.get('/me', verifyToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId).select('-password'); 
+    res.json(user);
+  } catch (err) {
+    res.status(500).send('Server error');
+  }
+});
+
+router.put('/:name', async (req, res) => {
+  try {
+    await User.findOneAndUpdate({ name: req.params.name }, req.body);
+    res.send('User updated');
+  } catch (err) {
+    res.status(500).send('Server error');
+  }
+});
+
+router.delete('/:name', async (req, res) => {
+  try {
+    await User.findOneAndDelete({ name: req.params.name });
+    res.send('User deleted');
+  } catch (err) {
+    res.status(500).send('Server error');
+  }
+});
+
+router.get('/:name', async (req, res) => {
+  try {
+    const data = await User.findOne({ name: req.params.name });
+    if (!data) {
+      return res.status(400).send('User does not exist');
+    }
+    res.send(data);
+  } catch (err) {
+    res.status(500).send('Server error');
+  }
+});
 
 module.exports = router;
