@@ -5,22 +5,41 @@ const Factory = require('../models/factory');
 const verifyToken = require('../authentication/authentication');
 const router = express.Router();
 
-// REGISTER
 router.post('/register', async (req, res) => {
   try {
     const factoryExists = await Factory.exists({ email: req.body.email });
     if (factoryExists) {
-      return res.status(400).send('Email already registered');
+      return res.status(400).json({ message: 'Email already registered' });
     }
-    req.body.password = await bcrypt.hash(req.body.password, 10);
-    await Factory.create(req.body);
-    res.send('Factory created');
+
+    const hashedPassword = await bcrypt.hash(req.body.password, 10);
+    const createdFactory = await Factory.create({
+      name: req.body.name,
+      email: req.body.email,
+      location: req.body.location,
+      password: hashedPassword,
+    });
+
+    const token = jwt.sign(
+      { factoryId: createdFactory._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      token,
+      user: {
+        id: createdFactory._id,
+        name: createdFactory.name,
+        email: createdFactory.email,
+        location: createdFactory.location,
+        type: 'factory',
+      },
+    });
   } catch (err) {
-    res.status(500).send('Server error');
+    res.status(500).json({ message: 'Server error' });
   }
 });
-
-// LOGIN — returns JWT token + factory data
 router.post('/login', async (req, res) => {
   try {
     const factoryDoc = await Factory.findOne({ email: req.body.email }); 

@@ -10,13 +10,32 @@ router.post('/register', async (req, res) => {
   try {
     const userExists = await User.exists({ email: req.body.email });
     if (userExists) {
-      return res.status(400).send('Email already registered');
+      return res.status(400).json({ message: 'Email already registered' });
     }
-    req.body.password = await bcrypt.hash(req.body.password, 10);
-    await User.create(req.body);
-    res.send('User created');
+
+    const hashedPassword = await bcrypt.hash(req.body.password, 10);
+    const createdUser = await User.create({
+      name: req.body.name,
+      email: req.body.email,
+      password: hashedPassword,
+    });
+
+    const token = jwt.sign(
+      { userId: createdUser._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      token,
+      user: {
+        id: createdUser._id,
+        name: createdUser.name,
+        email: createdUser.email,
+      },
+    });
   } catch (err) {
-    res.status(500).send('Server error');
+    res.status(500).json({ message: 'Server error' });
   }
 });
 
