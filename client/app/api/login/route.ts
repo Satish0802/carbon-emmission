@@ -8,7 +8,6 @@ export async function POST(request: Request) {
 
     const response = NextResponse.json({ message: 'Login successful', user: data.user }, { status: 200 });
 
-    // Set the token as a secure httpOnly cookie
     response.cookies.set('token', data.token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

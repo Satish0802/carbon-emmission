@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 const API_BASE = 'http://localhost:8000';
@@ -16,6 +16,21 @@ export default function Home() {
   const [form, setForm] = useState({
     name: '', email: '', location: '', password: '', confirmPassword: '',
   });
+
+  useEffect(() => {
+    // Force a complete page reset if the user lands here via browser back/forward buttons
+    const handlePageshow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    };
+
+    window.addEventListener('pageshow', handlePageshow);
+
+    return () => {
+      window.removeEventListener('pageshow', handlePageshow);
+    };
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));

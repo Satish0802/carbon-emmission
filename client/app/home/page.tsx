@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import './page.css';
 
 const API_BASE = 'http://localhost:8000';
@@ -35,46 +36,81 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [history, setHistory] = useState<Calculation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isStuck, setIsStuck] = useState(false); 
 
   useEffect(() => {
-    const stored = localStorage.getItem('user');
-    if (!stored) {
-      router.push('/');
-      return;
-    }
-    setUser(JSON.parse(stored));
+    const timeout = setTimeout(() => setIsStuck(true), 3000);
 
-    const token = localStorage.getItem('token');
-    fetch(`${API_BASE}/calculation/history`, {
-      headers: { Authorization: `Bearer ${token}` },
-      credentials: 'include',
-    })
-      .then(r => r.ok ? r.json() : [])
-      .then(setHistory)
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [router]);
+    const initializeDashboard = async () => {
+      try {
+        const storedUser = localStorage.getItem('user');
+        const token = localStorage.getItem('token');
+
+        if (!storedUser || storedUser === 'undefined' || !token) {
+          window.location.href = '/'; 
+          return;
+        }
+
+        setUser(JSON.parse(storedUser));
+
+        const res = await fetch(`${API_BASE}/calculation/history`, {
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'include',
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          setHistory(data);
+        }
+      } catch (err) {
+        console.error("Dashboard initialization error:", err);
+        localStorage.removeItem('user');
+        localStorage.removeItem('token');
+        window.location.href = '/';
+      } finally {
+        clearTimeout(timeout); 
+        setLoading(false);
+      }
+    };
+
+    initializeDashboard();
+  }, []); 
 
   const handleLogout = async () => {
     localStorage.removeItem('user');
     localStorage.removeItem('token');
     await fetch('/api/logout', { method: 'POST' });
-    router.push('/');
+    window.location.href = '/';
   };
+
+  if (loading) {
+    return (
+      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', backgroundColor: '#090909', color: '#fff', fontFamily: 'Oswald, sans-serif' }}>
+        <div style={{ fontSize: '24px', marginBottom: '20px', letterSpacing: '1px' }}>LOADING DASHBOARD...</div>
+        {isStuck && (
+          <button 
+            onClick={() => window.location.reload()} 
+            style={{ padding: '10px 20px', backgroundColor: '#ff3300', border: 'none', color: '#fff', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer', borderRadius: '4px' }}
+          >
+            FORCE RELOAD
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (!user) return null;
 
- const latest = history[0];
+  const latest = history[0];
   const isFactory = user.type === 'factory';
-  const TARGET_AVG = isFactory ? 50000 : 4800;
+  
+  const TARGET_AVG = isFactory ? 50000 : 4800; 
 
   const tonnesTotal = latest ? fmtTonnes(latest.totalCO2) : '0.0';
   const tonnesAvg = fmtTonnes(TARGET_AVG);
   const isBelowAvg = latest ? latest.totalCO2 < TARGET_AVG : false;
   const pctOfAvg = latest ? Math.round((latest.totalCO2 / TARGET_AVG) * 100) : 0;
-  // --------------------------
 
-  // Map to the WWF UI colors: Blue, Teal, Orange, Magenta
   const breakdownColors = ['#009ddb', '#00c0b5', '#fbb040', '#c4267b'];
   
   const breakdownItems = latest ? (isFactory ? [
@@ -89,34 +125,42 @@ export default function Home() {
     { label: 'STUFF',      value: latest.emissionsFromFlights || 0,     icon: '🛒' },
   ]) : [];
 
-  // Calculate percentages for the breakdown bar
   const totalBreakdown = breakdownItems.reduce((acc, curr) => acc + curr.value, 0) || 1;
+
+  const chartData = [...history].slice(0, 10).reverse().map(item => {
+    const dateObj = new Date(item.date);
+    return {
+      date: dateObj.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+      Tonnes: Number((item.totalCO2 / 1000).toFixed(1))
+    };
+  });
 
   return (
     <>
-
       <nav className="main-nav">
         <div className="nav-left">
-          <img src="/logo3.jpg" alt="Logo" className="nav-logo" style={{ borderRadius: 'px' }} />
+          <img src="/logo3.jpg" alt="Logo" className="nav-logo" />
           <div className="wwf-font nav-title">
             <span>CARBON</span>
             <span>LEDGER</span>
           </div>
         </div>
+        
+        <div className="nav-center wwf-font">
+          {user.name.toUpperCase()}
+        </div>
+        
         <div className="nav-actions">
           <button className="nav-btn btn-calc" onClick={() => router.push('/calculator')}>NEW CALC</button>
-          <button className="nav-btn btn-hist" onClick={() => router.push('/history')}>HISTORY</button>
+          <button className="nav-btn btn-hist" onClick={() => router.push('/profile')}>PROFILE</button>
           <button className="nav-btn btn-logout" onClick={handleLogout}>LOGOUT</button>
         </div>
       </nav>
 
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '100px', fontSize: '24px' }}>Loading...</div>
-      ) : latest ? (
+      {latest ? (
         <>
           <div className="container">
             <div className="hero-grid">
-              
               <div className="box" style={{ backgroundColor: isBelowAvg ? '#7ac143' : '#ff3300' }}>
                 <div>
                   <h2 className="congrats">{isBelowAvg ? 'CONGRATULATIONS!' : 'NEEDS IMPROVEMENT!'}</h2>
@@ -127,8 +171,18 @@ export default function Home() {
                 </div>
                 <div>
                   <div className="wwf-font footprint-title">YOUR FOOTPRINT IS EQUAL TO</div>
-                  <div className="wwf-font footprint-value">{tonnesTotal} TONNES*</div>
-                  <button className="btn-black" onClick={() => router.push('/results')}>VIEW DETAILED CHARTS</button>
+                  <div className="wwf-font footprint-value" style={{ marginBottom: '15px' }}>{tonnesTotal} TONNES*</div>
+                  
+                  <div className="wwf-font" style={{ 
+                    fontSize: '22px', 
+                    borderTop: '2px solid rgba(0,0,0,0.2)', 
+                    paddingTop: '20px',
+                    lineHeight: '1.3'
+                  }}>
+                    {isBelowAvg 
+                      ? "THANK YOU FOR DOING YOUR PART TO PROTECT OUR PLANET! 🌍" 
+                      : "EVERY SMALL CHANGE COUNTS. LET'S WORK TOGETHER TO LOWER THIS NUMBER! 💪"}
+                  </div>
                 </div>
               </div>
 
@@ -153,11 +207,44 @@ export default function Home() {
                 </p>
                 <button className="btn-black" onClick={() => router.push('/tips')}>EXPLORE TIPS</button>
               </div>
-
             </div>
           </div>
 
-          <div className="breakdown-wrapper">
+          <div className="container" style={{ marginTop: '40px' }}>
+            <div style={{ backgroundColor: '#000', padding: '40px', color: '#fff' }}>
+              <h2 className="wwf-font" style={{ fontSize: '32px', marginBottom: '20px' }}>YOUR PROGRESS OVER TIME</h2>
+              {history.length > 1 ? (
+                <div style={{ width: '100%', height: 350, minHeight: 350 }}>
+                  <ResponsiveContainer width="100%" height={350}>
+                    <LineChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#333" vertical={false} />
+                      <XAxis dataKey="date" stroke="#888" tick={{ fill: '#fff' }} tickMargin={10} minTickGap={30} />
+                      <YAxis stroke="#888" tick={{ fill: '#fff' }} />
+                      <Tooltip 
+                        contentStyle={{ backgroundColor: '#222', border: '1px solid #444', color: '#fff' }}
+                        itemStyle={{ color: '#00c0b5', fontWeight: 'bold' }}
+                      />
+                      <Line 
+                        type="monotone" 
+                        dataKey="Tonnes" 
+                        stroke="#00c0b5" 
+                        strokeWidth={4} 
+                        dot={{ r: 6, fill: '#000', stroke: '#00c0b5', strokeWidth: 2 }} 
+                        activeDot={{ r: 8, fill: '#00c0b5' }} 
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div style={{ padding: '40px 0', textAlign: 'center', color: '#888' }}>
+                  <div style={{ fontSize: '48px', marginBottom: '10px' }}>📊</div>
+                  <p>Take another test next month to unlock your progress chart!</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="breakdown-wrapper" style={{ marginTop: '40px' }}>
             <div className="breakdown-container">
               <h2 className="wwf-font section-header">LETS BREAK IT DOWN</h2>
               
@@ -196,13 +283,14 @@ export default function Home() {
                           YOUR CONSUMPTION IS EQUAL TO {itemTonnes} TONNES
                         </div>
                         <p className="card-sub">This makes up {pct}% of your total annual carbon emissions.</p>
-                        <button className="btn-reduce" onClick={() => router.push('/tips')}>REDUCE THIS SCORE</button>
+                        <button className="btn-reduce" onClick={() => router.push(`/advice?category=${item.label}`)}>
+                          REDUCE THIS SCORE
+                         </button>
                       </div>
                     </div>
                   );
                 })}
               </div>
-
             </div>
           </div>
         </>
@@ -216,9 +304,6 @@ export default function Home() {
           <button className="btn-black" style={{ maxWidth: '300px' }} onClick={() => router.push('/calculator')}>TAKE QUESTIONNAIRE</button>
         </div>
       )}
-      <div className="bottom-bar">
-        {isFactory ? 'GO TO FACTORY DASHBOARD' : `LOGGED IN AS: ${user.name.toUpperCase()}`}
-      </div>
     </>
   );
 }

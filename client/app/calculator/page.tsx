@@ -215,38 +215,32 @@ export default function Calculator() {
   };
 
   return (
-    <div style={{ padding: '0', maxWidth: '1000px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      
-      {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '20px', alignItems: 'center' }}>
-        <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 'bold' }}>
-          {isFactory ? 'FACTORY EMISSIONS LOG' : 'FOOTPRINT CALCULATOR'}
-        </h1>
-        <button onClick={() => router.push('/home')} style={{ cursor: 'pointer', background: 'none', border: 'none', fontWeight: 'bold', textDecoration: 'underline' }}>
-          EXIT TO DASHBOARD
-        </button>
-      </div>
-
-      {/* Main Wizard Area */}
-      <div style={{ padding: '40px 20px', maxWidth: '700px', margin: '0 auto' }}>
+    <div style={{ backgroundColor: '#f4f4f4', minHeight: '100vh', paddingBottom: '60px' }}>
+      <nav className="main-nav">
+        <div className="nav-left">
+          <img src="/logo3.jpg" alt="Logo" className="nav-logo" />
+      <div className="wwf-font nav-title">
         
-        {/* Step Indicator */}
+          {isFactory ? 'FACTORY EMISSIONS LOG' : 'FOOTPRINT CALCULATOR'}
+    
+        </div>
+      </div>
+        <div className="nav-actions">
+          <button className="nav-btn btn-black" onClick={() => router.push('/home')}>BACK TO DASHBOARD</button>
+        </div>
+      </nav>
+      <div style={{ padding: '40px 20px', maxWidth: '700px', margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: '10px', fontWeight: 'bold', color: '#00a699' }}>
           <span style={{ marginRight: '10px' }}>{currentQ.title}</span>
           <span style={{ color: '#000' }}>Q{currentStep + 1} of {questions.length}</span>
         </div>
-
-        {/* Progress Bar */}
         <div style={{ width: '100%', height: '8px', backgroundColor: '#e0e0e0', borderRadius: '4px', marginBottom: '40px', overflow: 'hidden' }}>
           <div style={{ height: '100%', width: `${progressPercentage}%`, backgroundColor: '#00a699', transition: 'width 0.3s ease' }}></div>
         </div>
-
-        {/* Question */}
         <h2 style={{ fontSize: '22px', marginBottom: '30px' }}>{currentQ.question}</h2>
 
         {error && <div style={{ color: 'red', marginBottom: '20px', fontWeight: 'bold' }}>{error}</div>}
 
-        {/* Options List */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginBottom: '40px' }}>
           {currentQ.options.map((opt, idx) => {
             const isSelected = answers[currentQ.id] === opt.value;
@@ -272,8 +266,6 @@ export default function Calculator() {
             );
           })}
         </div>
-
-        {/* Navigation Controls */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '20px' }}>
           <button 
             onClick={handleBack} 

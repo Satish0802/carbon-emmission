@@ -5,7 +5,6 @@ const User = require('../models/user');
 const verifyToken = require('../authentication/authentication');
 const router = express.Router();
 
-// REGISTER
 router.post('/register', async (req, res) => {
   try {
     const userExists = await User.exists({ email: req.body.email });
@@ -39,7 +38,6 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// LOGIN — now returns a JWT token + user data
 router.post('/login', async (req, res) => {
   try {
     const user = await User.findOne({ email: req.body.email });
